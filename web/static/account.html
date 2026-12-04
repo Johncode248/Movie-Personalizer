@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My account · Movie Personalizer</title>
+  <style>
+:root {
+  --bg: #0f1117;
+  --surface: #181b24;
+  --surface-2: #20242f;
+  --border: #2b3040;
+  --text: #e8eaf0;
+  --muted: #9097a8;
+  --accent: #6c8cff;
+  --accent-hover: #8aa3ff;
+  --danger: #ff6b7a;
+  --like: #ff5d8f;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 28px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.brand { font-weight: 700; font-size: 18px; color: var(--text); }
+.nav { display: flex; gap: 18px; flex: 1; }
+.nav a { color: var(--muted); padding: 4px 0; border-bottom: 2px solid transparent; }
+.nav a.active, .nav a:hover { color: var(--text); border-color: var(--accent); }
+.user { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 14px; }
+
+main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 28px; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 22px; }
+.toolbar h1 { margin: 0; font-size: 22px; flex: 1; min-width: 160px; }
+
+input, button { font: inherit; }
+
+input[type="text"], input[type="email"], input[type="password"], input[type="search"] {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+}
+
+input:focus { border-color: var(--accent); }
+
+.btn {
+  padding: 9px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn:hover:not(:disabled) { background: var(--border); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn.small { padding: 6px 12px; font-size: 14px; }
+
+.search { display: flex; gap: 8px; width: 320px; max-width: 100%; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: transform 0.15s, opacity 0.2s;
+}
+
+.card:hover { transform: translateY(-2px); }
+.card.leaving { opacity: 0; transform: scale(0.96); }
+
+.poster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.poster.empty { display: flex; align-items: center; justify-content: center; color: var(--muted); }
+
+.card-body { display: flex; flex-direction: column; gap: 8px; padding: 14px; flex: 1; }
+.card-title { margin: 0; font-size: 16px; line-height: 1.3; }
+.meta { display: flex; gap: 10px; color: var(--muted); font-size: 13px; }
+.rating { color: #ffc857; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 2px 8px; font-size: 12px; color: var(--muted); background: var(--surface-2); border-radius: 999px; }
+
+.overview {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card.expanded .overview { -webkit-line-clamp: unset; }
+
+.actions { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+.actions .btn { flex: 1; padding: 7px 6px; font-size: 13px; }
+.btn.like.active { background: var(--like); border-color: var(--like); color: #fff; }
+.btn.dislike:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); background: transparent; }
+
+.state { padding: 48px 0; text-align: center; color: var(--muted); }
+.state.error { color: var(--danger); }
+
+.auth-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.auth-card h1 { margin: 0 0 4px; font-size: 24px; }
+.auth-card .sub { margin: 0 0 24px; color: var(--muted); }
+
+.field { margin-bottom: 16px; }
+.field label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.field .error { margin-top: 4px; font-size: 13px; color: var(--danger); min-height: 0; }
+.form-error { margin-bottom: 14px; padding: 10px 12px; font-size: 14px; color: var(--danger); background: rgba(255, 107, 122, 0.1); border-radius: 8px; }
+.auth-card .btn.primary { width: 100%; padding: 11px; }
+.auth-card .switch { margin: 18px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+
+[hidden] { display: none !important; }
+
+footer {
+  padding: 20px 28px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+footer img { height: 14px; }
+
+@media (max-width: 640px) {
+  .topbar { padding: 12px 16px; gap: 14px; flex-wrap: wrap; }
+  main { padding: 18px 16px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .search { width: 100%; }
+}
+
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); }
+.icon-btn:hover, .icon-btn.active { color: var(--text); border-color: var(--accent); }
+.icon-btn svg { width: 20px; height: 20px; }
+.tabs { display: flex; gap: 8px; }
+.tab { padding: 7px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.tab.active { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; }
+.pager { display: flex; justify-content: center; align-items: center; gap: 16px; margin: 28px 0 8px; color: var(--muted); }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 22px; }
+.panel h2 { margin: 0 0 14px; font-size: 18px; }
+.panel h3 { margin: 18px 0 10px; font-size: 14px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.identity { display: flex; flex-wrap: wrap; gap: 28px; }
+.identity dt { color: var(--muted); font-size: 13px; }
+.identity dd { margin: 2px 0 0; font-size: 17px; font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+.stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.stat b { display: block; font-size: 24px; }
+.stat span { color: var(--muted); font-size: 13px; }
+.bars { display: flex; flex-direction: column; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: 120px 1fr 48px; gap: 10px; align-items: center; font-size: 14px; }
+.bar-track { background: var(--surface-2); border-radius: 6px; height: 10px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); border-radius: 6px; }
+.bar-fill.negative { background: var(--danger); }
+.bar-value { color: var(--muted); text-align: right; }
+.muted { color: var(--muted); }
+.danger-zone { border-color: var(--danger); }
+.danger-zone p { margin: 0 0 14px; }
+.danger-zone form { max-width: 360px; }
+.danger-zone .error { margin: 0 0 12px; color: var(--danger); font-size: 13px; }
+.btn.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+.btn.danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+
+.match { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 8px; font-size: 12px; }
+.match .score { padding: 2px 10px; border-radius: 999px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); }
+.match .info { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 11px; line-height: 1; cursor: pointer; }
+.match .info:hover { color: var(--text); border-color: var(--muted); }
+.match .explain { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
+.match .because { flex-basis: 100%; color: var(--muted); }
+.match .because b { color: var(--text); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header id="topbar"></header>
+  <main>
+    <div class="toolbar"><h1>My account</h1></div>
+    <section class="panel">
+      <h2>Profile</h2>
+      <dl class="identity" id="identity"></dl>
+    </section>
+    <section class="panel">
+      <h2>What the algorithm knows about you</h2>
+      <div id="taste"></div>
+    </section>
+    <section class="panel danger-zone">
+      <h2>Delete account</h2>
+      <p class="muted">Permanently deletes your account, favorites, event history and taste profile. This cannot be undone.</p>
+      <form id="delete-form">
+        <div class="field">
+          <label for="delete-password">Confirm with your password</label>
+          <input type="password" id="delete-password" autocomplete="current-password" required>
+        </div>
+        <p class="error" id="delete-error" hidden></p>
+        <button class="btn danger" type="submit">Delete my account</button>
+      </form>
+    </section>
+  </main>
+  <footer>
+    <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+    <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">themoviedb.org</a>
+  </footer>
+  <script>
+const STORAGE_KEY = "mp.session";
+const API = "/api/v1";
+
+class ApiError extends Error {
+  constructor(status, code, message, fields) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.fields = fields || {};
+  }
+}
+
+const session = {
+  get() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY));
+    } catch {
+      return null;
+    }
+  },
+  set(value) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    } catch {
+      return;
+    }
+  },
+  clear() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      return;
+    }
+  },
+};
+
+let refreshing = null;
+
+async function parse(response) {
+  if (response.status === 204) return null;
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (response.ok) return payload;
+  const err = payload && payload.error ? payload.error : {};
+  throw new ApiError(response.status, err.code || "error", err.message || "Request failed", err.fields);
+}
+
+async function refreshSession() {
+  const current = session.get();
+  if (!current || !current.refresh_token) throw new ApiError(401, "unauthorized", "Session expired");
+  if (!refreshing) {
+    refreshing = fetch(`${API}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: current.refresh_token }),
+    })
+      .then(parse)
+      .then((next) => {
+        session.set(next);
+        return next;
+      })
+      .catch((err) => {
+        session.clear();
+        throw err;
+      })
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
+async function request(path, { method = "GET", body, auth = true } = {}) {
+  const send = (token) => {
+    const headers = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (auth && token) headers.Authorization = `Bearer ${token}`;
+    return fetch(`${API}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  };
+
+  const current = session.get();
+  let response = await send(current && current.access_token);
+  if (response.status === 401 && auth && current) {
+    const next = await refreshSession();
+    response = await send(next.access_token);
+  }
+  return parse(response);
+}
+
+function requireSession() {
+  const current = session.get();
+  if (!current) {
+    window.location.replace("/login.html");
+    return null;
+  }
+  return current;
+}
+
+function redirectIfSignedIn() {
+  if (session.get()) window.location.replace("/feed.html");
+}
+
+const api = {
+  register: (body) => request("/auth/register", { method: "POST", body, auth: false }),
+  login: (body) => request("/auth/login", { method: "POST", body, auth: false }),
+  logout: (refreshToken) =>
+    request("/auth/logout", { method: "POST", body: { refresh_token: refreshToken }, auth: false }),
+  me: () => request("/me"),
+  catalog: (page, type) => request(`/catalog?page=${page}&limit=24${type ? `&type=${type}` : ""}`),
+  taste: () => request("/me/taste"),
+  feed: (limit = 12) => request(`/feed?limit=${limit}`),
+  search: (query) => request(`/search?q=${encodeURIComponent(query)}`),
+  favorites: () => request("/favorites?limit=100"),
+  favoriteIds: () => request("/favorites/ids"),
+  addFavorite: (type, id) => request(`/favorites/${type}/${id}`, { method: "PUT" }),
+  deleteFavorite: (type, id) => request(`/favorites/${type}/${id}`, { method: "DELETE" }),
+  sendEvent: (item, type) =>
+    request("/events", { method: "POST", body: { tmdb_id: item.id, media_type: item.media_type, type } }),
+};
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function itemKey(item) {
+  return `${item.media_type}:${item.id}`;
+}
+
+function accountIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const head = document.createElementNS(ns, "circle");
+  head.setAttribute("cx", "12");
+  head.setAttribute("cy", "8");
+  head.setAttribute("r", "4");
+  const body = document.createElementNS(ns, "path");
+  body.setAttribute("d", "M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8");
+  svg.append(head, body);
+  return svg;
+}
+
+function renderPager(container, { page, limit, total, onPage }) {
+  const pages = Math.max(1, Math.ceil(total / limit));
+  container.replaceChildren();
+  if (pages <= 1) return;
+  const prev = el("button", "btn small", "← Previous");
+  prev.type = "button";
+  prev.disabled = page <= 1;
+  prev.addEventListener("click", () => onPage(page - 1));
+  const next = el("button", "btn small", "Next →");
+  next.type = "button";
+  next.disabled = page >= pages;
+  next.addEventListener("click", () => onPage(page + 1));
+  container.append(prev, el("span", "", `Page ${page} of ${pages}`), next);
+}
+
+function mountHeader(active) {
+  const current = session.get();
+  const header = document.getElementById("topbar");
+  header.className = "topbar";
+
+  const brand = el("a", "brand", "Movie Personalizer");
+  brand.href = "/feed.html";
+
+  const nav = el("nav", "nav");
+  for (const [href, label] of [["/feed.html", "For you"], ["/catalog.html", "All films"], ["/favorites.html", "Favorites"]]) {
+    const link = el("a", href === active ? "active" : "", label);
+    link.href = href;
+    nav.append(link);
+  }
+
+  const user = el("div", "user");
+  const account = el("a", active === "/account.html" ? "icon-btn active" : "icon-btn");
+  account.href = "/account.html";
+  account.title = current && current.account ? current.account.name : "My account";
+  account.setAttribute("aria-label", "My account");
+  account.append(accountIcon());
+  user.append(account);
+  const logout = el("button", "btn small", "Log out");
+  logout.type = "button";
+  logout.addEventListener("click", async () => {
+    const stored = session.get();
+    session.clear();
+    if (stored) await api.logout(stored.refresh_token).catch(() => null);
+    window.location.replace("/login.html");
+  });
+  user.append(logout);
+
+  header.replaceChildren(brand, nav, user);
+}
+
+function showState(container, message, isError = false) {
+  const node = el("div", isError ? "state error" : "state", message);
+  container.replaceChildren(node);
+}
+
+function renderCard(item, { liked, onLike, onDislike, onView }) {
+  const card = el("article", "card");
+
+  if (item.poster_url) {
+    const img = el("img", "poster");
+    img.src = item.poster_url;
+    img.alt = `${item.title} poster`;
+    img.loading = "lazy";
+    card.append(img);
+  } else {
+    card.append(el("div", "poster empty", "No poster"));
+  }
+
+  const body = el("div", "card-body");
+  body.append(el("h3", "card-title", item.title));
+
+  const meta = el("div", "meta");
+  const year = (item.release_date || "").slice(0, 4);
+  meta.append(el("span", "", item.media_type === "tv" ? `TV ${year}`.trim() : year || "Movie"));
+  if (item.vote_average > 0) meta.append(el("span", "rating", `★ ${item.vote_average.toFixed(1)}`));
+  body.append(meta);
+
+  if (item.genres && item.genres.length) {
+    const chips = el("div", "chips");
+    for (const genre of item.genres.slice(0, 3)) chips.append(el("span", "chip", genre.name));
+    body.append(chips);
+  }
+
+  if (item.match) {
+    const match = el("div", "match");
+    match.append(el("span", "score", `${item.match.percent}% match`));
+    const info = el("button", "info", "i");
+    info.type = "button";
+    info.title = "What is this?";
+    info.setAttribute("aria-label", "What is this?");
+    const explain = el("p", "explain", `Cosine similarity ${item.match.similarity.toFixed(3)} between this film and your taste profile. It is based only on how close their descriptions are, not on ratings or other users.`);
+    explain.hidden = true;
+    info.addEventListener("click", () => { explain.hidden = !explain.hidden; });
+    match.append(info);
+    if (item.match.because) {
+      const because = el("span", "because", "Because you liked ");
+      because.append(el("b", "", item.match.because));
+      match.append(because);
+    }
+    match.append(explain);
+    body.append(match);
+  }
+
+  body.append(el("p", "overview", item.overview || "No description available."));
+
+  const actions = el("div", "actions");
+  const like = el("button", `btn like${liked ? " active" : ""}`, liked ? "♥ Liked" : "♡ Like");
+  like.type = "button";
+  like.addEventListener("click", async () => {
+    like.disabled = true;
+    try {
+      const nowLiked = await onLike(item, card);
+      like.classList.toggle("active", nowLiked);
+      like.textContent = nowLiked ? "♥ Liked" : "♡ Like";
+    } finally {
+      like.disabled = false;
+    }
+  });
+  actions.append(like);
+
+  if (onDislike) {
+    const dislike = el("button", "btn dislike", "✕ Hide");
+    dislike.type = "button";
+    dislike.addEventListener("click", () => onDislike(item, card));
+    actions.append(dislike);
+  }
+  body.append(actions);
+  card.append(body);
+
+  let viewed = false;
+  card.querySelector(".poster").addEventListener("click", () => {
+    card.classList.toggle("expanded");
+    if (!viewed && onView) {
+      viewed = true;
+      onView(item);
+    }
+  });
+
+  return card;
+}
+
+function deleteCard(card) {
+  card.classList.add("leaving");
+  setTimeout(() => card.remove(), 200);
+}
+
+function bindError(form, error) {
+  for (const node of form.querySelectorAll(".error")) node.textContent = "";
+  const banner = form.querySelector(".form-error");
+  banner.hidden = true;
+  if (!error) return;
+  const fields = error.fields || {};
+  let shown = false;
+  for (const [name, message] of Object.entries(fields)) {
+    const target = form.querySelector(`[data-error-for="${name}"]`);
+    if (target) {
+      target.textContent = `${name.replace("_", " ")} ${message}`;
+      shown = true;
+    }
+  }
+  if (!shown) {
+    banner.textContent = error.message || "Something went wrong";
+    banner.hidden = false;
+  }
+}
+
+if (requireSession()) start();
+
+function renderIdentity(account) {
+  const identity = document.getElementById("identity");
+  const fields = [
+    ["Name", account.name],
+    ["Email", account.email],
+    ["Member since", new Date(account.create_time).toLocaleDateString(undefined, { dateStyle: "long" })],
+  ];
+  identity.replaceChildren(
+    ...fields.map(([label, value]) => {
+      const group = el("div");
+      group.append(el("dt", "", label), el("dd", "", value));
+      return group;
+    }),
+  );
+}
+
+function renderBars(genres, negative) {
+  const bars = el("div", "bars");
+  const peak = Math.max(...genres.map((g) => g.count), 1);
+  for (const genre of genres) {
+    const row = el("div", "bar-row");
+    const track = el("div", "bar-track");
+    const fill = el("div", negative ? "bar-fill negative" : "bar-fill");
+    fill.style.width = `${Math.round((genre.count / peak) * 100)}%`;
+    track.append(fill);
+    row.append(el("span", "", genre.name), track, el("span", "bar-value", String(genre.count)));
+    bars.append(row);
+  }
+  return bars;
+}
+
+function renderTaste(taste) {
+  const container = document.getElementById("taste");
+  const stats = el("div", "stats");
+  for (const [value, label] of [[taste.likes, "Likes"], [taste.hidden, "Hidden"]]) {
+    const stat = el("div", "stat");
+    stat.append(el("b", "", String(value)), el("span", "", label));
+    stats.append(stat);
+  }
+  container.replaceChildren(stats);
+
+  if (taste.liked_genres.length === 0 && taste.avoided_genres.length === 0) {
+    container.append(el("p", "muted", "Nothing to show yet. Like or hide a few films and your tastes will appear here."));
+    return;
+  }
+  if (taste.liked_genres.length > 0) {
+    container.append(el("h3", "", "Genres you like"), renderBars(taste.liked_genres, false));
+  }
+  if (taste.avoided_genres.length > 0) {
+    container.append(el("h3", "", "Genres you hide"), renderBars(taste.avoided_genres, true));
+  }
+}
+
+async function start() {
+  mountHeader("/account.html");
+  api.me().then(renderIdentity).catch((err) => showState(document.getElementById("identity"), err.message, true));
+  api.taste().then(renderTaste).catch((err) => showState(document.getElementById("taste"), err.message, true));
+  bindDelete();
+}
+
+function bindDelete() {
+  const form = document.getElementById("delete-form");
+  const password = document.getElementById("delete-password");
+  const error = document.getElementById("delete-error");
+  const submit = form.querySelector("button");
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    error.hidden = true;
+    if (!window.confirm("Delete your account and all of its data permanently?")) return;
+    submit.disabled = true;
+    try {
+      await request("/me", { method: "DELETE", body: { password: password.value } });
+      session.clear();
+      window.location.replace("/register.html");
+    } catch (err) {
+      error.textContent = err.status === 401 ? "Incorrect password." : err.message;
+      error.hidden = false;
+      submit.disabled = false;
+    }
+  });
+}
+  </script>
+</body>
+</html>
