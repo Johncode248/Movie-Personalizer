@@ -225,8 +225,6 @@ footer img { height: 14px; }
 .match .info { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 11px; line-height: 1; cursor: pointer; }
 .match .info:hover { color: var(--text); border-color: var(--muted); }
 .match .explain { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
-.match .because { flex-basis: 100%; color: var(--muted); }
-.match .because b { color: var(--text); font-weight: 600; }
   </style>
 </head>
 <body>
@@ -500,11 +498,6 @@ function renderCard(item, { liked, onLike, onDislike, onView }) {
     explain.hidden = true;
     info.addEventListener("click", () => { explain.hidden = !explain.hidden; });
     match.append(info);
-    if (item.match.because) {
-      const because = el("span", "because", "Because you liked ");
-      because.append(el("b", "", item.match.because));
-      match.append(because);
-    }
     match.append(explain);
     body.append(match);
   }
