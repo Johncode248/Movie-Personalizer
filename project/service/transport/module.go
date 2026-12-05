@@ -92,7 +92,7 @@ func Start() error {
 	}
 	mediaService := media.NewService(media.NewTMDBClient(cfg.TMDBAPIKey), rdb, log)
 	eventService := events.NewService(embeddingsRepo, profileStore, redisdb.NewEventStream(rdb), log)
-	feedService := feed.NewService(embeddingsRepo, eventsRepo, favoritesRepo, profileStore, redisdb.NewTrendingStore(rdb), mediaService, log)
+	feedService := feed.NewService(embeddingsRepo, eventsRepo, profileStore, redisdb.NewTrendingStore(rdb), mediaService, log)
 	catalogService := catalog.NewService(embeddingsRepo, mediaService)
 	profileService := profile.NewService(eventsRepo, favoritesRepo, mediaService)
 	accountService := accounts.NewService(accountsRepo, identitiesRepo, profileStore, log)

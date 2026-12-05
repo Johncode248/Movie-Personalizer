@@ -14,23 +14,16 @@ func (s *Service) fill(ctx context.Context, accountId uuid.UUID, picked []mediap
 	if err != nil {
 		return nil, fmt.Errorf("trending: %w", err)
 	}
-	random, err := s.embeddings.Random(ctx, limit*fillMultiplier)
-	if err != nil {
-		return nil, fmt.Errorf("random sample: %w", err)
-	}
-
 	have := make(map[mediapg.ItemRef]struct{}, limit)
 	for _, r := range picked {
 		have[r] = struct{}{}
 	}
 	var pool []mediapg.ItemRef
-	for _, r := range append(trending, random...) {
+	for _, r := range trending {
 		if _, ok := have[r]; !ok {
-			have[r] = struct{}{}
 			pool = append(pool, r)
 		}
 	}
-
 	unseen, err := s.profiles.Unseen(ctx, accountId, pool)
 	if err != nil {
 		return nil, fmt.Errorf("filter seen: %w", err)

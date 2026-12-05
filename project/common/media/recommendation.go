@@ -1,9 +1,17 @@
 package mediapg
 
+import "math"
+
 type Match struct {
 	Similarity float64 `json:"similarity"`
 	Percent    int     `json:"percent"`
-	Because    string  `json:"because,omitempty"`
+}
+
+func NewMatch(similarity float64) *Match {
+	return &Match{
+		Similarity: math.Round(similarity*1000) / 1000,
+		Percent:    int(math.Round(min(max(similarity, 0), 1) * 100)),
+	}
 }
 
 type Recommendation struct {

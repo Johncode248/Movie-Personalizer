@@ -24,11 +24,11 @@ func (s *Service) Feed(ctx context.Context, accountId uuid.UUID, limit int) ([]m
 	}
 
 	var picked []mediapg.ItemRef
-	var scores map[mediapg.ItemRef]*scored
+	var similarity map[mediapg.ItemRef]float64
 	source := "cold_start"
 	if len(profile) > 0 {
 		source = "personalized"
-		if picked, scores, err = s.personalized(ctx, accountId, profile, limit); err != nil {
+		if picked, similarity, err = s.personalized(ctx, accountId, profile, limit); err != nil {
 			return nil, err
 		}
 	}
@@ -44,28 +44,17 @@ func (s *Service) Feed(ctx context.Context, accountId uuid.UUID, limit int) ([]m
 		slog.String("account_id", accountId.String()),
 		slog.String("source", source),
 		slog.Int("items", len(picked)))
-	return s.recommendations(ctx, picked, scores), nil
+	return s.recommendations(ctx, picked, similarity), nil
 }
 
-func (s *Service) recommendations(ctx context.Context, picked []mediapg.ItemRef, scores map[mediapg.ItemRef]*scored) []mediapg.Recommendation {
-	reasonRefs := make([]mediapg.ItemRef, 0, len(scores))
-	for _, sc := range scores {
-		if sc.hasReason {
-			reasonRefs = append(reasonRefs, sc.because)
-		}
-	}
-	titles := make(map[mediapg.ItemRef]string, len(reasonRefs))
-	if len(reasonRefs) > 0 {
-		for _, m := range s.hydrator.Hydrate(ctx, reasonRefs) {
-			titles[m.Ref()] = m.Title
-		}
-	}
-	matches := buildMatches(scores, titles)
-
+func (s *Service) recommendations(ctx context.Context, picked []mediapg.ItemRef, similarity map[mediapg.ItemRef]float64) []mediapg.Recommendation {
 	items := s.hydrator.Hydrate(ctx, picked)
 	out := make([]mediapg.Recommendation, len(items))
 	for i, m := range items {
-		out[i] = mediapg.Recommendation{Media: m, Match: matches[m.Ref()]}
+		out[i] = mediapg.Recommendation{Media: m}
+		if sim, ok := similarity[m.Ref()]; ok {
+			out[i].Match = mediapg.NewMatch(sim)
+		}
 	}
 	return out
 }

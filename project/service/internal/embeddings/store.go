@@ -95,50 +95,14 @@ func typeFilter(mediaType mediapg.MediaType) map[string]any {
 	return map[string]any{"media_type": string(mediaType)}
 }
 
-func (s *Store) Nearest(ctx context.Context, query []float32, limit int) ([]embeddingspg.Embedding, error) {
-	return gormdb.Search[embeddingspg.Embedding](ctx, s.db, databasepg.Search{
-		Query: databasepg.Query{Limit: limit},
+func (s *Store) Nearest(ctx context.Context, query []float32, limit int) ([]embeddingspg.Neighbor, error) {
+	return gormdb.Search[embeddingspg.Neighbor](ctx, s.db, databasepg.Search{
+		Query: databasepg.Query{Columns: []string{"tmdb_id", "media_type"}, Limit: limit},
 		Nearest: databasepg.Nearest{
-			Column:   "embedding",
-			Vector:   embeddingspg.Vector(query),
-			EfSearch: min(max(limit, minEfSearch), maxEfSearch),
+			Column:     "embedding",
+			Vector:     embeddingspg.Vector(query),
+			Similarity: "similarity",
+			EfSearch:   min(max(limit, minEfSearch), maxEfSearch),
 		},
 	})
-}
-
-func (s *Store) Random(ctx context.Context, limit int) ([]mediapg.ItemRef, error) {
-	rows, err := gormdb.Select[embeddingspg.Embedding](ctx, s.db, databasepg.Query{
-		Columns: []string{"tmdb_id", "media_type"},
-		Random:  true,
-		Limit:   limit,
-	})
-	if err != nil {
-		return nil, err
-	}
-	refs := make([]mediapg.ItemRef, len(rows))
-	for i, row := range rows {
-		refs[i] = row.Item()
-	}
-	return refs, nil
-}
-
-func (s *Store) Many(ctx context.Context, refs []mediapg.ItemRef) (map[mediapg.ItemRef][]float32, error) {
-	idsByType := make(map[mediapg.MediaType][]int)
-	for _, ref := range refs {
-		idsByType[ref.MediaType] = append(idsByType[ref.MediaType], ref.TMDBId)
-	}
-	out := make(map[mediapg.ItemRef][]float32, len(refs))
-	for mediaType, ids := range idsByType {
-		rows, err := gormdb.Select[embeddingspg.Embedding](ctx, s.db, databasepg.Query{
-			Columns: []string{"tmdb_id", "media_type", "embedding"},
-			Where:   map[string]any{"media_type": string(mediaType), "tmdb_id": ids},
-		})
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			out[row.Item()] = row.Embedding
-		}
-	}
-	return out, nil
 }

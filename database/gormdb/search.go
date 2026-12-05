@@ -2,7 +2,9 @@ package gormdb
 
 import (
 	"context"
+	"fmt"
 	"strconv"
+	"strings"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -18,7 +20,19 @@ func Search[T any](ctx context.Context, db *gorm.DB, s databasepg.Search) ([]T, 
 				return err
 			}
 		}
-		q := shape(tx.Model(new(T)), s.Query).Clauses(clause.OrderBy{Expression: clause.Expr{
+		query := s.Query
+		columns := strings.Join(query.Columns, ", ")
+		if s.Nearest.Similarity != "" {
+			query.Columns = nil
+		}
+		q := shape(tx.Model(new(T)), query)
+		if s.Nearest.Similarity != "" {
+			if columns == "" {
+				columns = "*"
+			}
+			q = q.Select(fmt.Sprintf("%s, 1 - (%s <=> ?) AS %s", columns, s.Nearest.Column, s.Nearest.Similarity), s.Nearest.Vector)
+		}
+		q = q.Clauses(clause.OrderBy{Expression: clause.Expr{
 			SQL:  "? <=> ?",
 			Vars: []any{clause.Column{Name: s.Nearest.Column}, s.Nearest.Vector},
 		}})

@@ -16,9 +16,10 @@ type Order struct {
 }
 
 type Nearest struct {
-	Column   string
-	Vector   driver.Valuer
-	EfSearch int
+	Column     string
+	Vector     driver.Valuer
+	EfSearch   int
+	Similarity string
 }
 
 type Search struct {
@@ -32,7 +33,6 @@ type Query struct {
 	Where    map[string]any
 	Not      map[string]any
 	OrderBy  []Order
-	Random   bool
 	Limit    int
 	Offset   int
 }

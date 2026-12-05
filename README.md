@@ -113,14 +113,12 @@ The factor `0.9` is a decay, so older taste fades and recent clicks matter most.
 
 ### Building the feed
 
-1. **Candidates**: an approximate nearest-neighbour query in pgvector around the profile vector returns up to 400 titles.
-2. **Filtering**: titles you already liked, hid, viewed or were recently shown are removed using Redis sets.
-3. **Diversification**: **Maximal Marginal Relevance** (λ = 0.7) picks the final list. Each pick balances closeness to your profile against similarity to what is already selected, so you do not get ten near-identical films.
-4. **Fill**: if fewer than the requested number remain, the list is padded with trending and random titles.
-5. **Explanation**: for every picked title the service finds your closest liked film (among your 40 most recent likes) and shows "Because you liked X" when the similarity is at least 0.6.
-6. **Details**: titles, posters and genres are loaded from TMDB through the Redis cache.
+1. **Search**: pgvector returns the titles nearest to the profile vector, in order of cosine similarity. Eight times the requested number are fetched, because some of them will be filtered out in the next step. The similarity is computed inside the database query (`1 - (embedding <=> profile)`).
+2. **Filtering**: titles you already liked, hid, viewed or were recently shown are removed using Redis sets. The feed is the first N that remain, in the order pgvector returned them. There is no re-ranking.
+3. **Fallback**: if fewer than the requested number remain, the list is padded with trending titles.
+4. **Details**: titles, posters and genres are loaded from TMDB through the Redis cache.
 
-A new user with no profile gets **cold start**: trending titles plus a random sample of the index. Items from trending or the random fill have no match score, since they are not chosen by the profile.
+A new user with no profile gets **cold start**: trending titles only. Trending items have no match score, since they are not chosen by the profile.
 
 ### Why Redis
 
@@ -203,7 +201,8 @@ Every page is self-contained (inline CSS and JS). A Content Security Policy is g
 
 - Content-based only: no collaborative filtering and no notion of quality.
 - One profile vector per user, so very different tastes get averaged.
-- Weights, the 0.9 decay and λ = 0.7 are sensible defaults, not tuned values.
+- Weights and the 0.9 decay are sensible defaults, not tuned values.
+- Nothing diversifies the list, so the feed can contain several very similar titles.
 - The feed is only as good as the index: with a few dozen titles it will look like trending.
 
 ## Setup
@@ -287,7 +286,7 @@ All routes are under `/api/v1`.
 | GET | `/me`, `/me/taste` | account, like/hidden counts and liked or hidden genres |
 | DELETE | `/me` | deletes the account and all its data, body `{password}`, returns 204 |
 | GET | `/catalog?type=&page=&limit=` | every indexed title, paginated |
-| GET | `/feed?limit=` | personalized feed; each item has `match` (`similarity`, `percent`, `because`) |
+| GET | `/feed?limit=` | personalized feed; each item has `match` (`similarity`, `percent`) |
 | GET | `/trending`, `/search?q=` | |
 | GET | `/media/{movie\|tv}/{id}`, `/media/{type}/{id}/similar` | |
 | GET | `/favorites`, `/favorites/ids` | |

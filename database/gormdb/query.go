@@ -34,9 +34,6 @@ func shape(db *gorm.DB, q databasepg.Query) *gorm.DB {
 		}
 		db = db.Order(clause.OrderByColumn{Column: clause.Column{Name: o.Column}, Desc: o.Direction == databasepg.DirectionDescending})
 	}
-	if q.Random {
-		db = db.Clauses(clause.OrderBy{Expression: clause.Expr{SQL: "random()"}})
-	}
 	if q.Limit > 0 {
 		db = db.Limit(q.Limit)
 	}
