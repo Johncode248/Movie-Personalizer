@@ -2,7 +2,7 @@
 
 Real-time movie and TV recommendation engine. The feed changes right after every like or hide, with no nightly batch jobs.
 
-![Personalized feed with cosine similarity match scores](docs/Screenshot.png)
+![Personalized feed with cosine similarity match scores](docs/screenshot.webp)
 
 Each recommendation shows how close it is to your taste profile (cosine similarity) and which film you liked that it resembles most.
 
