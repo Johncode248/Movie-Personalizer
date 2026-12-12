@@ -22,17 +22,17 @@ type Profiles interface {
 	ClearProfile(ctx context.Context, accountId uuid.UUID) error
 }
 
-type Publisher interface {
-	Publish(ctx context.Context, e eventspg.Event) error
+type Persister interface {
+	Insert(ctx context.Context, e eventspg.Event) error
 }
 
 type Service struct {
 	embeddings Embeddings
 	profiles   Profiles
-	publisher  Publisher
+	persister  Persister
 	log        *slog.Logger
 }
 
-func NewService(embeddings Embeddings, profiles Profiles, publisher Publisher, log *slog.Logger) *Service {
-	return &Service{embeddings: embeddings, profiles: profiles, publisher: publisher, log: log}
+func NewService(embeddings Embeddings, profiles Profiles, persister Persister, log *slog.Logger) *Service {
+	return &Service{embeddings: embeddings, profiles: profiles, persister: persister, log: log}
 }

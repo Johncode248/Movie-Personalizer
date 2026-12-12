@@ -11,16 +11,12 @@ type Client struct {
 	*redis.Client
 }
 
-var RedisModule *Client
-
 func Connect(ctx context.Context, addr, password string, db int) (*Client, error) {
 	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: password, DB: db})
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		rdb.Close()
 		return nil, fmt.Errorf("ping redis: %w", err)
 	}
-
-	RedisModule = &Client{rdb}
 
 	return &Client{Client: rdb}, nil
 }

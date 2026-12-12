@@ -33,13 +33,3 @@ func (t EventType) Weight() float32 {
 	}
 	return 0
 }
-
-func (t EventType) TrendingScore() float64 {
-	switch t {
-	case EventLike:
-		return 3
-	case EventView:
-		return 1
-	}
-	return 0
-}

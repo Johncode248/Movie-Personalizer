@@ -100,7 +100,6 @@ func registerAPI(e *echo.Echo, d Deps) {
 
 	feedHandler := feedgt.New(d.Feed)
 	protected.GET("/feed", feedHandler.Feed)
-	protected.GET("/trending", feedHandler.Trending)
 	protected.GET("/media/:type/:id/similar", feedHandler.Similar)
 
 	mediaHandler := mediagt.New(d.Media)

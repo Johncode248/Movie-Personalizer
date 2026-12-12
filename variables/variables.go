@@ -50,13 +50,6 @@ func (c Config) ForAPI() error {
 	)
 }
 
-func (c Config) ForWorker() error {
-	return check(
-		required("DATABASE_URL", c.DatabaseURL),
-		required("REDIS_ADDR", c.RedisAddr),
-	)
-}
-
 func (c Config) ForIngest() error {
 	return check(
 		required("DATABASE_URL", c.DatabaseURL),
@@ -64,10 +57,6 @@ func (c Config) ForIngest() error {
 		required("OLLAMA_URL", c.OllamaURL),
 		required("EMBEDDING_MODEL", c.EmbeddingModel),
 	)
-}
-
-func (c Config) ForMigrate() error {
-	return check(required("DATABASE_URL", c.DatabaseURL))
 }
 
 func (c Config) jwtSecret() error {

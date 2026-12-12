@@ -13,11 +13,6 @@ import (
 	mediapg "github.com/Johncode248/Movie-Personalizer/project/common/media"
 )
 
-const (
-	minEfSearch = 40
-	maxEfSearch = 1000
-)
-
 type Store struct {
 	db *gorm.DB
 }
@@ -102,7 +97,6 @@ func (s *Store) Nearest(ctx context.Context, query []float32, limit int) ([]embe
 			Column:     "embedding",
 			Vector:     embeddingspg.Vector(query),
 			Similarity: "similarity",
-			EfSearch:   min(max(limit, minEfSearch), maxEfSearch),
 		},
 	})
 }

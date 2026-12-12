@@ -16,8 +16,6 @@ type Embedding struct {
 	UpdateTime  time.Time         `gorm:"autoUpdateTime"`
 }
 
-func (Embedding) TableName() string { return "embeddings" }
-
 func NewEmbedding(item mediapg.ItemRef, vector []float32, contentHash string) Embedding {
 	return Embedding{
 		TMDBId:      item.TMDBId,

@@ -4,11 +4,11 @@ Real-time movie and TV recommendation engine. The feed changes right after every
 
 ![Personalized feed with cosine similarity match scores](docs/screenshot.webp)
 
-Each recommendation shows how close it is to your taste profile (cosine similarity) and which film you liked that it resembles most.
+Each recommendation shows how close it is to your taste profile as a cosine similarity percentage.
 
-- **Go + Echo** REST API, background worker, ingest command
+- **Go + Echo** REST API and an ingest command
 - **PostgreSQL + pgvector** (via GORM) for accounts, favorites, event history and the embedding index
-- **Redis** for per-user taste vectors, seen/shown sets, trending and the event stream
+- **Redis** for per-user taste vectors, seen/shown sets and the TMDB cache
 - **Ollama** (`nomic-embed-text`, 768 dimensions) turns film descriptions into vectors
 - **TMDB API** is the only content source
 
@@ -26,13 +26,12 @@ flowchart LR
 
     subgraph backend["Go services"]
         API["API"]
-        WRK["Worker"]
         ING["Ingest"]
     end
 
     subgraph stores["Data stores"]
         PG[("PostgreSQL + pgvector<br/>accounts, favorites,<br/>events, embeddings")]
-        RD[("Redis<br/>profile vectors, seen/shown,<br/>trending, event stream, cache")]
+        RD[("Redis<br/>profile vectors,<br/>seen/shown, TMDB cache")]
     end
 
     subgraph external["External services"]
@@ -41,38 +40,33 @@ flowchart LR
     end
 
     UI -- "1 · HTTP + JSON, Bearer JWT" --> API
-    API -- "2 · SQL and vector KNN search" --> PG
-    API -- "3 · profile, seen/shown, cache, publish event" --> RD
+    API -- "2 · SQL, event history, vector search" --> PG
+    API -- "3 · profile, seen/shown, cache" --> RD
     API -- "4 · film details on cache miss" --> TMDB
-    WRK -- "5 · consume events, update trending" --> RD
-    WRK -- "6 · persist event history" --> PG
-    ING -- "7 · fetch descriptions" --> TMDB
-    ING -- "8 · embed text" --> OL
-    ING -- "9 · store vectors" --> PG
+    ING -- "5 · fetch descriptions" --> TMDB
+    ING -- "6 · embed text" --> OL
+    ING -- "7 · store vectors" --> PG
 ```
 
 | # | Link | What it does |
 |---|---|---|
 | 1 | Browser to API | The pages call the REST API over HTTP with JSON bodies. Every protected route carries the access token in the `Authorization` header. |
-| 2 | API to PostgreSQL | Reads and writes accounts, sessions, favorites. Runs the nearest-neighbour search over `embeddings` to find films close to your profile. |
-| 3 | API to Redis | Reads and updates your profile vector and seen/shown sets, reads the trending list and the TMDB cache, and publishes each click to the event stream. This is what makes the feed react immediately. |
+| 2 | API to PostgreSQL | Reads and writes accounts, sessions, favorites and the `events` history (the permanent record used to rebuild a lost profile). Runs the nearest-neighbour search over `embeddings` to find films close to your profile. |
+| 3 | API to Redis | Reads and updates your profile vector and seen/shown sets, and reads the TMDB cache. Updating the profile on every click is what makes the feed react immediately. |
 | 4 | API to TMDB | Fetches title, poster, genres and rating, only when the film is not already cached in Redis (24 hours). |
-| 5 | Worker to Redis | Reads queued events from the stream (consumer group, acknowledged after success) and adds them to the hourly trending buckets. |
-| 6 | Worker to PostgreSQL | Stores every event in the `events` table, the permanent history used to rebuild a lost profile. |
-| 7 | Ingest to TMDB | Downloads title, tagline, genres, keywords and overview for the films you choose to import. |
-| 8 | Ingest to Ollama | Sends that text to the embedding model and receives a 768-number vector. |
-| 9 | Ingest to PostgreSQL | Saves the vector in `embeddings`. Unchanged films are skipped by content hash. |
+| 5 | Ingest to TMDB | Downloads title, tagline, genres, keywords and overview for the films you choose to import. |
+| 6 | Ingest to Ollama | Sends that text to the embedding model and receives a 768-number vector. |
+| 7 | Ingest to PostgreSQL | Saves the vector in `embeddings`. Unchanged films are skipped by content hash. |
 
-Links 1 to 4 are the request path. Links 5 and 6 run in the background after the response was already sent. Links 7 to 9 only run when you start an import.
+Links 1 to 4 are the request path. Links 5 to 7 only run when you start an import.
 
 The browser talks to the API over plain HTTP and JSON. The pages in `web/static` are served by the API itself, so they must be opened through `http://localhost:8080`, not from the file system. Protected routes need `Authorization: Bearer <access token>`.
 
-Three processes share the same Postgres and Redis:
+Two processes share the same Postgres:
 
 | Process | Command | Job |
 |---|---|---|
-| API | `make run` | auth, feed, catalog, favorites, events, static pages |
-| Worker | `make worker` | reads the event stream, writes the event history to Postgres, updates trending |
+| API | `make run` | auth, feed, catalog, favorites, events, static pages (also uses Redis) |
 | Ingest | `make ingest` | one-shot import: TMDB descriptions to embeddings in Postgres |
 
 ### Why vectors
@@ -91,7 +85,7 @@ Closeness is measured as the cosine of the angle between two vectors:
 cos(a, b) = (a · b) / (|a| · |b|)
 ```
 
-It ranges from -1 to 1 and ignores vector length, so only direction (meaning) counts. pgvector computes it with the `<=>` operator (cosine distance, `1 - cos`), and an **HNSW index** (`vector_cosine_ops`) makes nearest-neighbour search fast without scanning every row.
+It ranges from -1 to 1 and ignores vector length, so only direction (meaning) counts. pgvector computes it with the `<=>` operator (cosine distance, `1 - cos`). The search is exact: Postgres computes the distance to every embedding and sorts, which is fast enough for a catalog of this size and always returns complete results.
 
 The percentage on a card is the raw cosine similarity of that title and your profile, so `0.850` is shown as `85% match`. It is not a probability and it is not scaled against other items. Text embeddings rarely produce very low values, so expect scores mostly between 55% and 90%. The `i` icon on each card explains this.
 
@@ -115,10 +109,10 @@ The factor `0.9` is a decay, so older taste fades and recent clicks matter most.
 
 1. **Search**: pgvector returns the titles nearest to the profile vector, in order of cosine similarity. Eight times the requested number are fetched, because some of them will be filtered out in the next step. The similarity is computed inside the database query (`1 - (embedding <=> profile)`).
 2. **Filtering**: titles you already liked, hid, viewed or were recently shown are removed using Redis sets. The feed is the first N that remain, in the order pgvector returned them. There is no re-ranking.
-3. **Fallback**: if fewer than the requested number remain, the list is padded with trending titles.
+3. **Fallback**: if fewer than the requested number remain, the list is padded with the next titles from a plain `SELECT` on the `embeddings` table (ordered by media type and TMDB id), skipping anything you have already seen or been shown.
 4. **Details**: titles, posters and genres are loaded from TMDB through the Redis cache.
 
-A new user with no profile gets **cold start**: trending titles only. Trending items have no match score, since they are not chosen by the profile.
+A new user with no profile gets **cold start**: just that `SELECT`, with nothing personalized. Those items have no match score, since they are not chosen by the profile.
 
 ### Why Redis
 
@@ -129,9 +123,6 @@ Postgres is the source of truth; Redis holds data that changes on every click or
 | `account:vec:<id>` | string (binary float32) | the profile vector, updated optimistically with `WATCH` so concurrent clicks do not overwrite each other | 90 days |
 | `account:seen:<id>` | set | titles the user already acted on, excluded from the feed | 90 days |
 | `account:shown:<id>` | set | titles already served, so a refresh does not repeat them | 6 hours |
-| `events:stream` | stream | events handed to the worker through a consumer group with acknowledgement and reclaim of stale messages | capped at 100k entries |
-| `trending:<hour>` | sorted set | per-hour popularity buckets, merged with a 0.9 decay per hour | 48 hours |
-| `trending:current` | sorted set | merged trending result, cached | 1 minute |
 | `media:<type>:<id>` | JSON | TMDB details cache | 24 hours |
 
 Redis is treated as a cache. If a profile vector is missing it is rebuilt from the `events` table.
@@ -143,15 +134,11 @@ POST /events or PUT /favorites/{type}/{id}
    1. read the film embedding from Postgres
    2. blend it into the profile vector in Redis
    3. add the film to the seen set
-   4. publish the event to the Redis Stream      (steps are rolled back if one fails)
+   4. insert the event into Postgres             (steps are rolled back if one fails)
    -> 202 Accepted, the next GET /feed already uses the new profile
-
-worker (asynchronously)
-   5. insert the event into Postgres (idempotent by event id)
-   6. add to the trending bucket, acknowledge the stream message
 ```
 
-The request does not wait for Postgres to store the event, which keeps clicks fast. The worker must be running for the event history, the hidden counter and trending to be recorded. Likes are also written synchronously to `favorites`, so the like counter works without it.
+The event is stored in Postgres in the same request, so the history is durable immediately and no second process is needed. The `events` table feeds the hidden counter and the profile rebuild. Likes are also written to `favorites`, which backs the like counter.
 
 ### Account deletion
 
@@ -167,8 +154,6 @@ The data lives in two systems that cannot share one transaction, so the order of
 Other things that make deletion consistent:
 
 - Every authenticated request checks that the account still exists, so an access token issued before the deletion stops working immediately instead of at its expiry.
-- Events that were already queued in the Redis Stream for a deleted account are dropped by the worker (the insert fails on the foreign key and is acknowledged) instead of being retried forever.
-- Trending counters are aggregate and anonymous, so they are not touched.
 
 ### Database tables
 
@@ -180,10 +165,10 @@ The database stores **no film catalog**, only embeddings keyed by TMDB id. Every
 | `identities` | `account_id` (PK, FK), `password_hash` (bcrypt). Credentials are kept apart from the account |
 | `sessions` | refresh tokens stored as hashes with expiry and revocation. Refresh tokens rotate; reusing an old one revokes the whole family |
 | `favorites` | liked titles per account, primary key `(account_id, media_type, tmdb_id)` |
-| `events` | append-only history of `view`, `like` and `dislike` (hide) events, used to rebuild profiles and for the hidden counter |
-| `embeddings` | `tmdb_id`, `media_type`, `embedding vector(768)`, `content_hash`, `update_time`, with the HNSW cosine index. The hash lets re-ingest skip unchanged titles |
+| `events` | append-only history of `view`, `like` and `dislike` (hide) events, written synchronously on every click and used to rebuild profiles and for the hidden counter |
+| `embeddings` | `tmdb_id`, `media_type`, `embedding vector(768)`, `content_hash`, `update_time`. There is no vector index, so nearest-neighbour search is exact. The hash lets re-ingest skip unchanged titles |
 
-The whole schema lives in one file, `database/migrations.txt`, and runs on API start or with `make migrate`.
+The whole schema is plain SQL in one file, `database/migrations.txt`. The application does not run it; you apply it once with `psql`.
 
 ### Pages
 
@@ -203,7 +188,7 @@ Every page is self-contained (inline CSS and JS). A Content Security Policy is g
 - One profile vector per user, so very different tastes get averaged.
 - Weights and the 0.9 decay are sensible defaults, not tuned values.
 - Nothing diversifies the list, so the feed can contain several very similar titles.
-- The feed is only as good as the index: with a few dozen titles it will look like trending.
+- The feed is only as good as the index: with a few dozen titles every user sees almost the same films.
 
 ## Setup
 
@@ -240,7 +225,7 @@ Then create the database and the schema:
 
 ```bash
 createdb movie_personalizer
-make migrate
+psql movie_personalizer -f database/migrations.txt
 ```
 
 ### Import content
@@ -270,7 +255,6 @@ The command checks that Ollama is reachable and the model is pulled, skips items
 
 ```bash
 make run
-make worker
 ```
 
 Open http://localhost:8080 and register an account.
@@ -287,7 +271,7 @@ All routes are under `/api/v1`.
 | DELETE | `/me` | deletes the account and all its data, body `{password}`, returns 204 |
 | GET | `/catalog?type=&page=&limit=` | every indexed title, paginated |
 | GET | `/feed?limit=` | personalized feed; each item has `match` (`similarity`, `percent`) |
-| GET | `/trending`, `/search?q=` | |
+| GET | `/search?q=` | |
 | GET | `/media/{movie\|tv}/{id}`, `/media/{type}/{id}/similar` | |
 | GET | `/favorites`, `/favorites/ids` | |
 | PUT, DELETE | `/favorites/{type}/{id}` | like, and remove from favorites (does not change the taste profile) |
@@ -307,19 +291,19 @@ make lint
 
 ```
 main.go                      API entrypoint, calls transport.Start()
-cmd/                         worker, ingest, migrate (thin mains)
+cmd/                         ingest (thin main)
 database/
   common/                    Query, Search, Order, Direction, Nearest (package databasepg)
   gormdb/                    GORM connection and thin create, select, search (KNN), update, delete helpers
-  redisdb/                   client, JSON cache, taste profiles, trending, event stream
-  migrations.txt, migrations.go  one SQL file and database.Migrate
+  redisdb/                   client, JSON cache, taste profiles
+  migrations.txt             the whole schema as one SQL file, applied manually
 library/                     errors (error enum), vector (embedding math)
 logger/                      slog setup
 variables/                   .env loading and validation
 project/
   common/<feature>/          GORM models and request and response DTOs (package <feature>pg)
   service/
-    cmd/                     worker and ingest implementations
+    cmd/                     ingest implementation
     internal/<feature>/      business logic and stores built on gormdb, no SQL text
     transport/<feature>/     Echo handlers (package <feature>gt)
     transport/               router, error handler, validator, Start()

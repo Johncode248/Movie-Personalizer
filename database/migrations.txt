@@ -54,6 +54,3 @@ CREATE TABLE IF NOT EXISTS embeddings (
     update_time  TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (media_type, tmdb_id)
 );
-
-CREATE INDEX IF NOT EXISTS embeddings_embedding_idx
-    ON embeddings USING hnsw (embedding vector_cosine_ops);

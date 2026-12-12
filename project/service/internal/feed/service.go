@@ -23,6 +23,7 @@ const (
 type Embeddings interface {
 	Get(ctx context.Context, ref mediapg.ItemRef) ([]float32, error)
 	Nearest(ctx context.Context, query []float32, limit int) ([]embeddingspg.Neighbor, error)
+	List(ctx context.Context, mediaType mediapg.MediaType, limit, offset int) ([]mediapg.ItemRef, error)
 }
 
 type History interface {
@@ -46,11 +47,10 @@ type Service struct {
 	embeddings Embeddings
 	history    History
 	profiles   Profiles
-	trending   Trending
 	hydrator   Hydrator
 	log        *slog.Logger
 }
 
-func NewService(e Embeddings, h History, p Profiles, t Trending, hy Hydrator, log *slog.Logger) *Service {
-	return &Service{embeddings: e, history: h, profiles: p, trending: t, hydrator: hy, log: log}
+func NewService(e Embeddings, h History, p Profiles, hy Hydrator, log *slog.Logger) *Service {
+	return &Service{embeddings: e, history: h, profiles: p, hydrator: hy, log: log}
 }

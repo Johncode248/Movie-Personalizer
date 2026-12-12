@@ -17,8 +17,6 @@ type Event struct {
 	CreateTime time.Time         `gorm:"autoCreateTime"`
 }
 
-func (Event) TableName() string { return "events" }
-
 func NewEvent(accountId uuid.UUID, item mediapg.ItemRef, typ EventType) Event {
 	return Event{
 		Id:         uuid.New(),

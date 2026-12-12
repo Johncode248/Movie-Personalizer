@@ -15,8 +15,6 @@ type Favorite struct {
 	CreateTime time.Time         `gorm:"autoCreateTime"`
 }
 
-func (Favorite) TableName() string { return "favorites" }
-
 func (f Favorite) Item() mediapg.ItemRef {
 	return mediapg.ItemRef{TMDBId: f.TMDBId, MediaType: f.MediaType}
 }

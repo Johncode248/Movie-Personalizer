@@ -2,7 +2,6 @@ package events
 
 import (
 	"context"
-	stderrors "errors"
 	"slices"
 
 	"github.com/google/uuid"
@@ -10,7 +9,6 @@ import (
 
 	databasepg "github.com/Johncode248/Movie-Personalizer/database/common"
 	"github.com/Johncode248/Movie-Personalizer/database/gormdb"
-	"github.com/Johncode248/Movie-Personalizer/library/errors"
 	embeddingspg "github.com/Johncode248/Movie-Personalizer/project/common/embeddings"
 	eventspg "github.com/Johncode248/Movie-Personalizer/project/common/events"
 	mediapg "github.com/Johncode248/Movie-Personalizer/project/common/media"
@@ -25,11 +23,7 @@ func NewStore(db *gorm.DB) *Store {
 }
 
 func (s *Store) Insert(ctx context.Context, event eventspg.Event) error {
-	err := gormdb.Create(ctx, s.db, &event)
-	if stderrors.Is(err, errors.Conflict) || stderrors.Is(err, errors.NotFound) {
-		return nil
-	}
-	return err
+	return gormdb.Create(ctx, s.db, &event)
 }
 
 func (s *Store) History(ctx context.Context, accountId uuid.UUID, limit int) ([]eventspg.HistoryEntry, error) {

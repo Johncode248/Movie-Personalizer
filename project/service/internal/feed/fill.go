@@ -10,29 +10,35 @@ import (
 )
 
 func (s *Service) fill(ctx context.Context, accountId uuid.UUID, picked []mediapg.ItemRef, limit int) ([]mediapg.ItemRef, error) {
-	trending, err := s.trending.Trending(ctx, limit*fillMultiplier)
-	if err != nil {
-		return nil, fmt.Errorf("trending: %w", err)
-	}
 	have := make(map[mediapg.ItemRef]struct{}, limit)
 	for _, r := range picked {
 		have[r] = struct{}{}
 	}
-	var pool []mediapg.ItemRef
-	for _, r := range trending {
-		if _, ok := have[r]; !ok {
-			pool = append(pool, r)
+	batch := limit * overfetch
+	for offset := 0; len(picked) < limit; offset += batch {
+		refs, err := s.embeddings.List(ctx, "", batch, offset)
+		if err != nil {
+			return nil, fmt.Errorf("list embeddings: %w", err)
 		}
-	}
-	unseen, err := s.profiles.Unseen(ctx, accountId, pool)
-	if err != nil {
-		return nil, fmt.Errorf("filter seen: %w", err)
-	}
-	for _, r := range unseen {
-		if len(picked) >= limit {
+		if len(refs) == 0 {
 			break
 		}
-		picked = append(picked, r)
+		candidates := make([]mediapg.ItemRef, 0, len(refs))
+		for _, r := range refs {
+			if _, ok := have[r]; !ok {
+				candidates = append(candidates, r)
+			}
+		}
+		unseen, err := s.profiles.Unseen(ctx, accountId, candidates)
+		if err != nil {
+			return nil, fmt.Errorf("filter seen: %w", err)
+		}
+		for _, r := range unseen {
+			if len(picked) >= limit {
+				break
+			}
+			picked = append(picked, r)
+		}
 	}
 	return picked, nil
 }

@@ -11,7 +11,6 @@ import (
 type Service interface {
 	Feed(ctx context.Context, accountId uuid.UUID, limit int) ([]mediapg.Recommendation, error)
 	Similar(ctx context.Context, ref mediapg.ItemRef, limit int) ([]mediapg.Media, error)
-	Trending(ctx context.Context, limit int) ([]mediapg.Media, error)
 }
 
 type Handler struct {

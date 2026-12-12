@@ -12,5 +12,3 @@ type Account struct {
 	Name       string    `json:"name" gorm:"not null"`
 	CreateTime time.Time `json:"create_time" gorm:"autoCreateTime"`
 }
-
-func (Account) TableName() string { return "accounts" }

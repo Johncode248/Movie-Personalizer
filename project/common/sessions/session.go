@@ -14,5 +14,3 @@ type Session struct {
 	RevokedAt  *time.Time
 	CreateTime time.Time `gorm:"autoCreateTime"`
 }
-
-func (Session) TableName() string { return "sessions" }

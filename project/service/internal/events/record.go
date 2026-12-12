@@ -61,10 +61,10 @@ func (s *Service) finalizeRecord(ctx context.Context, tx *eventspg.RecordTransac
 		s.rollbackProfile(ctx, tx)
 		return fmt.Errorf("mark seen: %w", err)
 	}
-	if err := s.publisher.Publish(ctx, *event); err != nil {
+	if err := s.persister.Insert(ctx, *event); err != nil {
 		s.rollbackSeen(ctx, tx)
 		s.rollbackProfile(ctx, tx)
-		return fmt.Errorf("publish event: %w", err)
+		return fmt.Errorf("store event: %w", err)
 	}
 	return nil
 }

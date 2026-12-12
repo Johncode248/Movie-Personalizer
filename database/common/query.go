@@ -18,7 +18,6 @@ type Order struct {
 type Nearest struct {
 	Column     string
 	Vector     driver.Valuer
-	EfSearch   int
 	Similarity string
 }
 
